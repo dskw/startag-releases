@@ -1,0 +1,33 @@
+{
+  "apps": [
+    {
+      "id": "idle-rpg",
+      "name": "Idle RPG",
+      "description": "A role-playing game that plays itself on the tag. Check in, make choices, meet other tags.",
+      "releases": [
+        {
+          "version": "2026.12.24",
+          "revision": "73dc382",
+          "date": "2026-12-24",
+          "notes": "First public release.",
+          "images": [
+            {
+              "slot": "a",
+              "base": "0x00408200",
+              "file": "firmware/idle-rpg/2026.12.24/a.bin",
+              "size": 438776,
+              "crc32": "3731213b"
+            },
+            {
+              "slot": "b",
+              "base": "0x0047C200",
+              "file": "firmware/idle-rpg/2026.12.24/b.bin",
+              "size": 438776,
+              "crc32": "6e355b82"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

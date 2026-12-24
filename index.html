@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>StarTag updater</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16202b;--soft:#5b6876;--line:#dfe3e8;--accent:#1f6feb;--on:#fff;--good:#177a3c;--bad:#b3261e;--warn:#8a5a00;--tint:#eaf1fe}
+@media(prefers-color-scheme:dark){:root{--bg:#0e141b;--card:#17202a;--ink:#e8edf2;--soft:#9aa7b4;--line:#2a3744;--accent:#5b9cff;--on:#08131f;--good:#5fd38a;--bad:#ff8a80;--warn:#f0c060;--tint:#1c2b40}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px 14px 48px}
+h1{font-size:1.45rem;margin:8px 0 2px}
+h2{font-size:1.05rem;margin:0 0 10px}
+p{margin:0 0 10px}
+.lead{color:var(--soft);margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.step{display:inline-grid;place-items:center;width:1.6em;height:1.6em;border-radius:50%;background:var(--accent);color:var(--on);font-size:.85rem;font-weight:700;margin-right:8px}
+button{font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:12px 16px;min-height:48px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+button:disabled{opacity:.45;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row button{flex:1 1 150px}
+.app{display:block;width:100%;text-align:left;font-weight:400;margin-bottom:8px}
+.app[aria-pressed=true]{border-color:var(--accent);background:var(--tint);box-shadow:inset 0 0 0 1px var(--accent)}
+.app b{display:block;font-size:1.05rem}
+.app small,.meta{color:var(--soft);font-size:.85rem}
+.notice{border-left:4px solid var(--warn);background:var(--tint);padding:10px 12px;border-radius:8px;margin-bottom:14px}
+.notice.bad{border-color:var(--bad)}
+progress{width:100%;height:14px;accent-color:var(--accent)}
+#phase{font-weight:600;margin:10px 0 4px}
+#log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--soft);white-space:pre-wrap;max-height:160px;overflow:auto;margin:8px 0 0}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:12px 0 0}
+dt{color:var(--soft)}
+dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+details{border-top:1px solid var(--line);padding:10px 0}
+details:first-of-type{border-top:0}
+summary{font-weight:600;cursor:pointer;padding:4px 0}
+details ol,details ul{padding-left:1.3em;margin:8px 0}
+li{margin-bottom:4px}
+table{border-collapse:collapse;width:100%;font-size:.92rem;margin-top:6px}
+td{border-top:1px solid var(--line);padding:6px 6px 6px 0;vertical-align:top}
+svg.gesture{width:100%;max-width:420px;height:auto;display:block;margin:6px 0 10px}
+footer{color:var(--soft);font-size:.8rem;text-align:center;margin-top:18px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>StarTag updater</h1>
+<p class="lead">Install the latest app on a tag over Bluetooth, straight from this page.</p>
+
+<div id="unsupported" class="notice bad" hidden>
+<b>This browser cannot use Bluetooth.</b>
+<span id="unsupportedText"></span>
+</div>
+<noscript><div class="notice bad">This page needs JavaScript.</div></noscript>
+
+<section class="card">
+<h2><span class="step">1</span>Choose an app</h2>
+<div id="apps"><p class="meta">Loading the catalog…</p></div>
+</section>
+
+<section class="card">
+<h2><span class="step">2</span>Make the tag reachable</h2>
+<svg class="gesture" viewBox="0 0 420 70" role="img" aria-label="Press the button five times, then hold it for two seconds">
+<g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+<path d="M8 50h18v-26h14v26h14v-26h14v26h14v-26h14v26h14v-26h14v26h14v-26h14v26h22v-26h150v26h18"/>
+</g>
+<g fill="currentColor" font-size="12" font-family="system-ui,sans-serif">
+<text x="86" y="14" text-anchor="middle">5 short presses</text>
+<text x="295" y="14" text-anchor="middle">then hold 2 seconds</text>
+<text x="8" y="66">released</text>
+</g>
+</svg>
+<p>The blue light then flashes twice a second. The tag stays reachable for one minute, and for as long as this page is connected.</p>
+</section>
+
+<section class="card">
+<h2><span class="step">3</span>Connect and install</h2>
+<div class="row">
+<button id="install" class="primary" disabled>Install</button>
+<button id="read" disabled>Read tag status</button>
+</div>
+<div class="row" style="margin-top:10px">
+<button id="clock" disabled>Set the tag's clock</button>
+<button id="disconnect" disabled>Disconnect</button>
+</div>
+<div id="work" hidden>
+<p id="phase" aria-live="polite"></p>
+<progress id="bar" max="1" value="0"></progress>
+<p id="rate" class="meta"></p>
+</div>
+<div id="result" class="notice" hidden aria-live="polite"></div>
+<div id="statusBox" hidden>
+<dl id="status"></dl>
+<p class="meta" style="margin-top:10px">The app on the tag is paused while this page is connected. Disconnect when you are done.</p>
+</div>
+<pre id="log" hidden></pre>
+</section>
+
+<section class="card">
+<h2>How it works</h2>
+<details open>
+<summary>Updating, step by step</summary>
+<ol>
+<li>Use Chrome on Android, or Chrome or Edge on a computer. Turn Bluetooth on.</li>
+<li>Do the button sequence above. Wait for the blue flashes.</li>
+<li>Tap <b>Install</b> and pick your tag from the list. Its name starts with <i>StarTag</i>.</li>
+<li>Keep the phone close and this page open. A full app takes a few minutes.</li>
+<li>The tag restarts by itself. The page then sets its clock and confirms the new version.</li>
+</ol>
+<p>An update keeps your saved game.</p>
+</details>
+<details>
+<summary>What the lights mean during an update</summary>
+<table>
+<tr><td>Blue, twice a second</td><td>Reachable, waiting for a connection</td></tr>
+<tr><td>Three quick red blinks</td><td>Ready to receive</td></tr>
+<tr><td>Solid red</td><td>Clearing space for the new version</td></tr>
+<tr><td>Blue flickers</td><td>Data arriving</td></tr>
+<tr><td>Both off</td><td>Checking the result, or finished</td></tr>
+</table>
+</details>
+<details>
+<summary>If the update fails or is interrupted</summary>
+<ul>
+<li>The tag keeps running its current version until a new one is complete and checked. Do the button sequence and try again.</li>
+<li>A new version that does not start properly gets three attempts. After that the tag returns to the previous version by itself.</li>
+<li>If the tag does not show up in the list, the minute has passed or something else is connected to it. Repeat the button sequence.</li>
+</ul>
+</details>
+<details>
+<summary>Reset options</summary>
+<ul>
+<li><b>Leave update mode.</b> Tap Disconnect, or wait a minute. The app continues where it stopped.</li>
+<li><b>Restart the tag.</b> Take the battery out for ten seconds and put it back. Nothing is erased.</li>
+<li><b>Start a new game in Idle RPG.</b> This erases the saved game.
+<ol>
+<li>Take the battery out.</li>
+<li>Hold the button and put the battery back in. Keep holding.</li>
+<li>After five seconds the red light comes on. Let go within three seconds.</li>
+<li>The blue light comes on. Press the button once within five seconds.</li>
+</ol>
+Without that last press nothing is erased.</li>
+<li><b>Go back a version.</b> Only the latest release is offered here. A tag that cannot start at all needs the cable. See the upload guide in the SDK.</li>
+</ul>
+</details>
+<details>
+<summary>iPhone and iPad</summary>
+<p>Safari and the other iOS browsers have no access to Bluetooth, so this page cannot reach a tag from them. A browser app that adds Web Bluetooth, such as Bluefy, can open this page. That path is untested here. An Android phone or a computer works without installing anything.</p>
+</details>
+<details>
+<summary>What Read tag status shows</summary>
+<p>The tag's name, which of its two app slots is running, which release that is, whether a newer one is available, and the state of the update receiver. The tag reports nothing else over this connection. Battery level and game progress are shown on the tag's own screen.</p>
+</details>
+</section>
+<footer>Firmware files are served from this site. Nothing is sent anywhere except to your tag.</footer>
+</main>
+
+<script>
+'use strict';
+const SERVICE = 0xff00, CHAR_RX = 0xff01, CHAR_STATUS = 0xff02, CHAR_CLOCK = 0xff03;
+const OP_START = 1, OP_DATA = 2, OP_END = 3, OP_COMMIT = 4;
+const PHASES = ['Idle', 'Receiving', 'Checking', 'Ready to restart', 'Failed', 'Clearing space'];
+const SLOT_BASES = {0x00408200: 'A', 0x0047C200: 'B'};
+const UNKNOWN_OFFSET = 32767;
+// Image bytes per packet to try, largest first. Five header bytes ride along.
+const CHUNKS = [505, 239, 177, 15];
+const BURST_TARGET_MS = 4000, BURST_MAX = 96;
+
+const $ = id => document.getElementById(id);
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const hex8 = n => (n >>> 0).toString(16).padStart(8, '0');
+let catalog = null, selected = null, device = null, chars = null, busy = false, lastStatus = null;
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+function crc32(bytes) {
+  let c = 0xFFFFFFFF;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xFF] ^ (c >>> 8);
+  return (c ^ 0xFFFFFFFF) >>> 0;
+}
+
+function log(text) {
+  const box = $('log');
+  box.hidden = false;
+  box.textContent += text + '\n';
+  box.scrollTop = box.scrollHeight;
+}
+function result(text, kind) {
+  const box = $('result');
+  box.hidden = !text;
+  box.textContent = text || '';
+  box.className = 'notice' + (kind === 'bad' ? ' bad' : '');
+}
+function phase(text, done, total) {
+  $('work').hidden = false;
+  $('phase').textContent = text;
+  if (total) { $('bar').max = total; $('bar').value = done; } else $('bar').removeAttribute('value');
+}
+function timeout(promise, ms, what) {
+  let timer;
+  const limit = new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(what + ' timed out')), ms); });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
+}
+
+function connected() { return !!(device && device.gatt && device.gatt.connected && chars); }
+function refresh() {
+  const usable = 'bluetooth' in navigator;
+  $('install').disabled = busy || !usable || !selected;
+  $('read').disabled = busy || !usable;
+  $('clock').disabled = busy || !usable;
+  $('disconnect').disabled = busy || !connected();
+  const app = selected && catalog.apps.find(a => a.id === selected);
+  $('install').textContent = app ? 'Install ' + app.name : 'Install';
+}
+
+async function open() {
+  const server = await timeout(device.gatt.connect(), 20000, 'Connecting');
+  const service = await server.getPrimaryService(SERVICE);
+  const found = {status: null, rx: null, clock: null};
+  try { found.status = await service.getCharacteristic(CHAR_STATUS); } catch (e) { /* clock-only window */ }
+  try { found.rx = await service.getCharacteristic(CHAR_RX); } catch (e) { /* clock-only window */ }
+  try { found.clock = await service.getCharacteristic(CHAR_CLOCK); } catch (e) { /* app without a clock */ }
+  chars = found;
+}
+async function connect() {
+  if (connected()) return;
+  if (!device) {
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{namePrefix: 'StarTag'}], optionalServices: [SERVICE]});
+    device.addEventListener('gattserverdisconnected', () => { chars = null; refresh(); });
+  }
+  phase('Connecting to ' + (device.name || 'the tag') + '…');
+  await open();
+  log('Connected to ' + (device.name || 'tag'));
+}
+function disconnect() {
+  chars = null;
+  try { if (device && device.gatt.connected) device.gatt.disconnect(); } catch (e) { /* already gone */ }
+}
+
+async function readStatus() {
+  if (!chars || !chars.status) throw new Error('The tag is not in update mode. Do the button sequence and try again.');
+  const view = await chars.status.readValue();
+  if (view.byteLength !== 44) throw new Error('Unexpected status size ' + view.byteLength);
+  const word = i => view.getUint32(4 * i, true);
+  if (word(0) !== 2) throw new Error('Unsupported receiver version ' + word(0));
+  return {phase: word(1), bytes: word(2), length: word(3), crc: word(4), verify: word(5),
+          errors: word(6), target: word(7), maxLength: word(8), currentCrc: word(9), currentMagic: word(10)};
+}
+async function waitPhase(wanted, ms, onPoll) {
+  const deadline = Date.now() + ms;
+  let status;
+  while (Date.now() < deadline) {
+    status = await readStatus();
+    if (status.phase === wanted) return status;
+    if (status.phase === 4) throw new Error('The tag rejected the update.');
+    if (onPoll) onPoll(status);
+    await sleep(100);
+  }
+  throw new Error('The tag did not reach "' + PHASES[wanted] + '" in time.');
+}
+
+function findImage(crc) {
+  for (const app of catalog ? catalog.apps : [])
+    for (const [index, release] of app.releases.entries())
+      for (const image of release.images)
+        if (parseInt(image.crc32, 16) === crc) return {app, release, image, latest: index === 0};
+  return null;
+}
+function showStatus(status) {
+  lastStatus = status;
+  const rows = [];
+  const add = (key, value, tone) => rows.push([key, value, tone]);
+  add('Tag', device.name || 'unnamed');
+  const targetSlot = SLOT_BASES[status.target];
+  add('Running slot', targetSlot ? (targetSlot === 'A' ? 'B' : 'A') : 'unknown layout', targetSlot ? '' : 'warn');
+  const known = findImage(status.currentCrc);
+  if (known) {
+    add('Installed', known.app.name + ' ' + known.release.version);
+    add('Update', known.latest ? 'Up to date' : 'Newer release available: ' + known.app.releases[0].version,
+        known.latest ? 'good' : 'warn');
+  } else {
+    add('Installed', status.currentMagic ? 'Not from this catalog (' + hex8(status.currentCrc) + ')' : 'Unknown', 'warn');
+  }
+  add('Receiver', PHASES[status.phase] || 'state ' + status.phase, status.phase === 4 ? 'bad' : '');
+  if (status.errors) add('Receiver errors', String(status.errors), 'warn');
+  add('Largest app', status.maxLength.toLocaleString('en-US') + ' bytes');
+  add('Clock', chars.clock ? 'Can be set from this page' : 'This app keeps no clock');
+  const list = $('status');
+  list.textContent = '';
+  for (const [key, value, tone] of rows) {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    dt.textContent = key; dd.textContent = value; if (tone) dd.className = tone;
+    list.append(dt, dd);
+  }
+  $('statusBox').hidden = false;
+}
+
+function packet(offset, body) {
+  const out = new Uint8Array(5 + body.length);
+  out[0] = OP_DATA;
+  new DataView(out.buffer).setUint32(1, offset, true);
+  out.set(body, 5);
+  return out;
+}
+// Phones and computers negotiate different packet sizes and the browser does
+// not say which. A packet that is too long is cut short or refused, and the
+// tag's byte count shows what arrived.
+async function probeChunk(payload) {
+  for (const size of CHUNKS) {
+    const first = Math.min(size, payload.length);
+    try {
+      await chars.rx.writeValueWithoutResponse(packet(0, payload.subarray(0, first)));
+    } catch (error) {
+      log('Packet of ' + size + ' bytes refused, trying smaller');
+      continue;
+    }
+    for (let poll = 0; poll < 25; poll++) {
+      const got = (await readStatus()).bytes;
+      if (got) return {chunk: got >= first ? size : got, sent: got};
+      await sleep(80);
+    }
+    log('Packet of ' + size + ' bytes not received, trying smaller');
+  }
+  throw new Error('The tag accepted no data.');
+}
+async function stream(payload, started) {
+  const total = payload.length;
+  let {chunk, sent} = await probeChunk(payload);
+  log(chunk + ' bytes per packet');
+  let burst = 8, stalls = 0;
+  while (sent < total) {
+    const end = Math.min(total, sent + burst * chunk);
+    const burstStart = Date.now();
+    for (let offset = sent; offset < end; offset += chunk)
+      await chars.rx.writeValueWithoutResponse(packet(offset, payload.subarray(offset, Math.min(end, offset + chunk))));
+    let got = sent, unreadable = 0;
+    for (let poll = 0; poll < 40; poll++) {
+      let status;
+      try { status = await readStatus(); } catch (error) {
+        if (++unreadable > 6) throw new Error('The tag stopped answering after ' + got + ' bytes.');
+        await sleep(500);
+        continue;
+      }
+      if (status.phase !== 1) throw new Error('The tag stopped receiving (' + (PHASES[status.phase] || status.phase) + ').');
+      got = status.bytes;
+      if (got > end || got < sent) throw new Error('The tag reported an impossible byte count.');
+      if (got >= end) break;
+      await sleep(50);
+    }
+    const elapsed = Date.now() - burstStart;
+    if (got >= end) {
+      stalls = 0;
+      if (elapsed < BURST_TARGET_MS / 2 && !unreadable) burst = Math.min(BURST_MAX, burst + 8);
+      else if (elapsed > BURST_TARGET_MS || unreadable) burst = Math.max(1, burst >> 1);
+    } else {
+      burst = Math.max(1, burst >> 1);
+      if (++stalls > 8) throw new Error('The transfer keeps stalling at ' + got + ' bytes.');
+    }
+    sent = got;
+    const seconds = Math.max((Date.now() - started) / 1000, 0.001), speed = sent / seconds;
+    phase('Sending ' + Math.round(100 * sent / total) + ' %', sent, total);
+    $('rate').textContent = sent.toLocaleString('en-US') + ' of ' + total.toLocaleString('en-US') + ' bytes · ' +
+      (speed / 1024).toFixed(1) + ' KB/s · about ' + Math.ceil((total - sent) / Math.max(speed, 1)) + ' s left';
+  }
+}
+
+function minutesEast(utc) { return -new Date(utc * 1000).getTimezoneOffset(); }
+// The next change of local offset, and for a seasonal clock the change back.
+function zone(utc, seasonal) {
+  const current = minutesEast(utc);
+  let previous = current, transition = 0;
+  const step = 6 * 3600, horizon = (seasonal ? 370 : 30) * 86400;
+  for (let probe = utc + step; probe <= utc + horizon; probe += step) {
+    const following = minutesEast(probe);
+    if (following === previous) continue;
+    let low = probe - step, high = probe;
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (minutesEast(mid) === previous) low = mid; else high = mid;
+    }
+    if (transition) {
+      if (!seasonal) return [current, transition, UNKNOWN_OFFSET, 0];
+      const span = high - transition;
+      return [current, transition, previous, following === current && span % 3600 === 0 ? span / 3600 : 0];
+    }
+    transition = high; previous = following;
+  }
+  return [current, transition, previous, 0];
+}
+async function clockInfo() {
+  const view = await chars.clock.readValue();
+  if (view.byteLength !== 20) throw new Error('Unexpected clock record');
+  const magic = String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset, 8));
+  if (magic !== 'STClock1') throw new Error('Unexpected clock record');
+  return {base: view.getUint32(8, true), crc: view.getUint32(12, true), sequence: view.getUint32(16, true)};
+}
+async function writeClock(info) {
+  const now = Date.now(), utc = Math.floor(now / 1000);
+  const [offset, transition, following, hours] = zone(utc, info.sequence >>> 31 === 1);
+  const out = new DataView(new ArrayBuffer(hours ? 20 : 18));
+  out.setUint32(0, info.sequence, true);
+  out.setUint32(4, utc, true);
+  out.setUint16(8, now % 1000, true);
+  out.setInt16(10, offset, true);
+  out.setUint32(12, transition, true);
+  out.setInt16(16, following, true);
+  if (hours) out.setUint16(18, hours, true);
+  await chars.clock.writeValueWithResponse(out);
+  return offset;
+}
+
+// The new version opens a short window after its first start. Reaching it
+// proves which image is running, and sets the clock in the same visit.
+async function confirmRestart(image) {
+  const deadline = Date.now() + 90000;
+  let seen = null;
+  while (Date.now() < deadline) {
+    phase('Waiting for the tag to restart…');
+    try {
+      disconnect();
+      await sleep(1500);
+      await open();
+      if (!chars.clock) { seen = 'no clock'; break; }
+      const info = await clockInfo();
+      seen = info;
+      if (info.base === parseInt(image.base, 16) && info.crc === parseInt(image.crc32, 16)) {
+        await writeClock(info);
+        return 'clock';
+      }
+      break;
+    } catch (error) { /* not back yet */ }
+  }
+  if (seen && seen !== 'no clock') return 'other';
+  return seen ? 'unverified' : 'silent';
+}
+
+async function install() {
+  const app = catalog.apps.find(a => a.id === selected), release = app.releases[0];
+  await connect();
+  if (!chars.rx) throw new Error('The tag is not in update mode. Do the button sequence and try again.');
+  const status = await readStatus();
+  showStatus(status);
+  const image = release.images.find(i => parseInt(i.base, 16) === status.target);
+  if (!image) throw new Error('This tag uses a storage layout these files were not built for.');
+  if (image.size > status.maxLength) throw new Error('This app is too large for the tag.');
+  if (release.images.some(i => parseInt(i.crc32, 16) === status.currentCrc) &&
+      !confirm(app.name + ' ' + release.version + ' is already installed. Install it again?')) return null;
+
+  phase('Downloading ' + app.name + ' ' + release.version + '…');
+  const response = await fetch(image.file, {cache: 'no-store'});
+  if (!response.ok) throw new Error('Download failed (' + response.status + ').');
+  const payload = new Uint8Array(await response.arrayBuffer());
+  const crc = crc32(payload);
+  if (payload.length !== image.size || crc !== parseInt(image.crc32, 16) ||
+      new DataView(payload.buffer).getUint32(0x24, true) !== status.target)
+    throw new Error('The downloaded file does not match the catalog.');
+  log('Slot ' + image.slot.toUpperCase() + ', ' + payload.length + ' bytes, crc ' + hex8(crc));
+
+  const start = new DataView(new ArrayBuffer(13));
+  start.setUint8(0, OP_START);
+  start.setUint32(1, payload.length, true);
+  start.setUint32(5, crc, true);
+  start.setUint32(9, status.target, true);
+  phase('Clearing space on the tag…');
+  await chars.rx.writeValueWithResponse(start);
+  await waitPhase(1, 40000);
+
+  const started = Date.now();
+  phase('Sending 0 %', 0, payload.length);
+  await stream(payload, started);
+  log('Sent in ' + Math.round((Date.now() - started) / 1000) + ' s');
+
+  await chars.rx.writeValueWithResponse(Uint8Array.of(OP_END));
+  await waitPhase(3, 90000, s => phase('Checking the copy on the tag…', s.verify, payload.length));
+  phase('Restarting the tag…');
+  try {
+    await chars.rx.writeValueWithResponse(Uint8Array.of(OP_COMMIT));
+  } catch (error) {
+    log('Restart request not acknowledged: ' + error.message);
+  }
+  $('rate').textContent = '';
+  const outcome = await confirmRestart(image);
+  disconnect();
+  $('statusBox').hidden = true;
+  const label = app.name + ' ' + release.version;
+  if (outcome === 'clock') return {text: label + ' is running and its clock is set.'};
+  if (outcome === 'other') return {text: 'The tag came back on a different version. The update did not take. Try again.', kind: 'bad'};
+  return {text: label + ' was sent and checked. The tag did not answer afterwards, so the result is unconfirmed. ' +
+                'Look at its screen, or do the button sequence and read its status.'};
+}
+
+async function setClock() {
+  await connect();
+  if (!chars.clock) throw new Error('The app on this tag keeps no clock.');
+  const offset = await writeClock(await clockInfo());
+  const sign = offset < 0 ? '−' : '+', abs = Math.abs(offset);
+  return {text: 'Clock set. Local time is UTC' + sign + Math.floor(abs / 60) + ':' + String(abs % 60).padStart(2, '0') + '.'};
+}
+async function read() {
+  await connect();
+  showStatus(await readStatus());
+  return null;
+}
+
+async function run(task, keepAwake) {
+  if (busy) return;
+  busy = true;
+  result('');
+  refresh();
+  let lock = null;
+  try {
+    if (keepAwake && navigator.wakeLock) lock = await navigator.wakeLock.request('screen').catch(() => null);
+    const outcome = await task();
+    if (outcome) result(outcome.text, outcome.kind);
+  } catch (error) {
+    if (error.name !== 'NotFoundError') {
+      result(error.message || String(error), 'bad');
+      log('Error: ' + (error.message || error));
+    }
+  } finally {
+    if (lock) lock.release().catch(() => {});
+    $('work').hidden = true;
+    busy = false;
+    refresh();
+  }
+}
+
+function showApps() {
+  const box = $('apps');
+  box.textContent = '';
+  for (const app of catalog.apps) {
+    const release = app.releases[0];
+    if (!release) continue;
+    const button = document.createElement('button');
+    button.className = 'app';
+    button.setAttribute('aria-pressed', String(app.id === selected));
+    const name = document.createElement('b'), text = document.createElement('span'), meta = document.createElement('small');
+    name.textContent = app.name;
+    text.textContent = app.description;
+    meta.textContent = 'Version ' + release.version + ' · ' + release.date + ' · ' +
+      Math.round(release.images[0].size / 1024) + ' KB' + (release.notes ? ' · ' + release.notes : '');
+    button.append(name, text, document.createElement('br'), meta);
+    button.onclick = () => { selected = app.id; showApps(); refresh(); };
+    box.append(button);
+  }
+  if (!box.children.length) box.textContent = 'No releases are published yet.';
+}
+
+async function begin() {
+  if (!('bluetooth' in navigator)) {
+    const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    $('unsupportedText').textContent = apple
+      ? ' iPhone and iPad browsers have no Bluetooth access. Use an Android phone or a computer, or see the note at the bottom.'
+      : ' Open this page in Chrome on Android, or in Chrome or Edge on a computer.';
+    $('unsupported').hidden = false;
+  }
+  $('install').onclick = () => run(install, true);
+  $('read').onclick = () => run(read);
+  $('clock').onclick = () => run(setClock);
+  $('disconnect').onclick = () => { disconnect(); $('statusBox').hidden = true; refresh(); };
+  try {
+    const response = await fetch('catalog.json', {cache: 'no-store'});
+    if (!response.ok) throw new Error(String(response.status));
+    catalog = await response.json();
+    if (catalog.apps.length === 1) selected = catalog.apps[0].id;
+    showApps();
+  } catch (error) {
+    $('apps').textContent = 'The catalog could not be loaded. Reload the page.';
+  }
+  refresh();
+}
+begin();
+</script>
+</body>
+</html>
