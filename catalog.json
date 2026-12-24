@@ -6,6 +6,28 @@
       "description": "A role-playing game that plays itself on the tag. Check in, make choices, meet other tags.",
       "releases": [
         {
+          "version": "2026.12.25",
+          "revision": "29e1055",
+          "date": "2026-12-25",
+          "notes": "New battle report with icons, the party and companions. No sound from 22:00 to 06:00.",
+          "images": [
+            {
+              "slot": "a",
+              "base": "0x00408200",
+              "file": "firmware/idle-rpg/2026.12.25/a.bin",
+              "size": 447932,
+              "crc32": "dfc20445"
+            },
+            {
+              "slot": "b",
+              "base": "0x0047C200",
+              "file": "firmware/idle-rpg/2026.12.25/b.bin",
+              "size": 447932,
+              "crc32": "c4290069"
+            }
+          ]
+        },
+        {
           "version": "2026.12.24.2",
           "revision": "d81ec9c",
           "date": "2026-12-24",
