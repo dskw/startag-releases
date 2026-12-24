@@ -154,7 +154,7 @@ Without that last press nothing is erased.</li>
 </details>
 <details>
 <summary>What Read tag status shows</summary>
-<p>The tag's name, which of its two app slots is running, which release that is, whether a newer one is available, and the state of the update receiver. The tag reports nothing else over this connection. Battery level and game progress are shown on the tag's own screen.</p>
+<p>The tag's name, which of its two app slots is running, which release that is, whether a newer one is available, the state of the update receiver, the tag's clock with its difference to this device, and the battery. Clock and battery need a release from 2026.12.25 or later.</p>
 </details>
 </section>
 <footer>Firmware files are served from this site. Nothing is sent anywhere except to your tag.</footer>
@@ -162,7 +162,7 @@ Without that last press nothing is erased.</li>
 
 <script>
 'use strict';
-const SERVICE = 0xff00, CHAR_RX = 0xff01, CHAR_STATUS = 0xff02, CHAR_CLOCK = 0xff03;
+const SERVICE = 0xff00, CHAR_RX = 0xff01, CHAR_STATUS = 0xff02, CHAR_CLOCK = 0xff03, CHAR_TAG = 0xff04;
 const OP_START = 1, OP_DATA = 2, OP_END = 3, OP_COMMIT = 4;
 const PHASES = ['Idle', 'Receiving', 'Checking', 'Ready to restart', 'Failed', 'Clearing space'];
 const SLOT_BASES = {0x00408200: 'A', 0x0047C200: 'B'};
@@ -228,10 +228,11 @@ function refresh() {
 async function open() {
   const server = await timeout(device.gatt.connect(), 20000, 'Connecting');
   const service = await server.getPrimaryService(SERVICE);
-  const found = {status: null, rx: null, clock: null};
+  const found = {status: null, rx: null, clock: null, tag: null};
   try { found.status = await service.getCharacteristic(CHAR_STATUS); } catch (e) { /* clock-only window */ }
   try { found.rx = await service.getCharacteristic(CHAR_RX); } catch (e) { /* clock-only window */ }
   try { found.clock = await service.getCharacteristic(CHAR_CLOCK); } catch (e) { /* app without a clock */ }
+  try { found.tag = await service.getCharacteristic(CHAR_TAG); } catch (e) { /* older release */ }
   chars = found;
 }
 async function connect() {
@@ -279,7 +280,20 @@ function findImage(crc) {
         if (parseInt(image.crc32, 16) === crc) return {app, release, image, latest: index === 0};
   return null;
 }
-function showStatus(status) {
+function offsetText(ms) {
+  const total = Math.round(Math.abs(ms) / 1000);
+  if (!total) return '±0s';
+  const h = Math.floor(total / 3600), m = Math.floor(total % 3600 / 60), sec = total % 60;
+  return (ms < 0 ? '−' : '+') + (h ? h + 'h ' : '') + (h || m ? m + 'm ' : '') + sec + 's';
+}
+async function readTag() {
+  if (!chars.tag) return null;
+  const view = await chars.tag.readValue(), now = Date.now();
+  if (view.byteLength < 9) return null;
+  const utc = view.getUint32(0, true), millivolts = view.getUint16(6, true);
+  return {clock: utc ? utc * 1000 + view.getUint16(4, true) : 0, now, millivolts, percent: view.getUint8(8)};
+}
+function showStatus(status, tag) {
   lastStatus = status;
   const rows = [];
   const add = (key, value, tone) => rows.push([key, value, tone]);
@@ -297,7 +311,14 @@ function showStatus(status) {
   add('Receiver', PHASES[status.phase] || 'state ' + status.phase, status.phase === 4 ? 'bad' : '');
   if (status.errors) add('Receiver errors', String(status.errors), 'warn');
   add('Largest app', status.maxLength.toLocaleString('en-US') + ' bytes');
-  add('Clock', chars.clock ? 'Can be set from this page' : 'This app keeps no clock');
+  if (!tag) {
+    add('Tag clock', 'Not available');
+    add('Battery', 'Not available');
+  } else {
+    add('Tag clock', tag.clock ? new Date(tag.clock).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'medium'}) +
+        ' (' + offsetText(tag.clock - tag.now) + ')' : 'Not set');
+    add('Battery', tag.millivolts ? (tag.millivolts / 1000).toFixed(2) + ' V (' + tag.percent + ' %)' : 'Not available');
+  }
   const list = $('status');
   list.textContent = '';
   for (const [key, value, tone] of rows) {
@@ -452,7 +473,7 @@ async function install() {
   await connect();
   if (!chars.rx) throw new Error('The tag is not in update mode. Do the button sequence and try again.');
   const status = await readStatus();
-  showStatus(status);
+  showStatus(status, await readTag());
   const image = release.images.find(i => parseInt(i.base, 16) === status.target);
   if (!image) throw new Error('This tag uses a storage layout these files were not built for.');
   if (image.size > status.maxLength) throw new Error('This app is too large for the tag.');
@@ -511,7 +532,7 @@ async function setClock() {
 }
 async function read() {
   await connect();
-  showStatus(await readStatus());
+  showStatus(await readStatus(), await readTag());
   return null;
 }
 
