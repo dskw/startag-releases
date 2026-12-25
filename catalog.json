@@ -6,6 +6,28 @@
       "description": "A role-playing game that plays itself on the tag. Check in, make choices, meet other tags.",
       "releases": [
         {
+          "version": "2026.12.25.7",
+          "revision": "5696cf0",
+          "date": "2026-12-25",
+          "notes": "Players in range now help in dungeon and outside fights, give items only on peaceful turns, and each gives at most one item per day.",
+          "images": [
+            {
+              "slot": "a",
+              "base": "0x00408200",
+              "file": "firmware/idle-rpg/2026.12.25.7/a.bin",
+              "size": 384744,
+              "crc32": "a2bfd160"
+            },
+            {
+              "slot": "b",
+              "base": "0x0047C200",
+              "file": "firmware/idle-rpg/2026.12.25.7/b.bin",
+              "size": 384744,
+              "crc32": "d5d188a6"
+            }
+          ]
+        },
+        {
           "version": "2026.12.25.6",
           "revision": "ebcb257",
           "date": "2026-12-25",
