@@ -6,6 +6,28 @@
       "description": "A role-playing game that plays itself on the tag. Check in, make choices, meet other tags.",
       "releases": [
         {
+          "version": "2026.12.25.5",
+          "revision": "944d492",
+          "date": "2026-12-25",
+          "notes": "New status page with the companions you met, a label for shared quests, and companions' gear counts in fights.",
+          "images": [
+            {
+              "slot": "a",
+              "base": "0x00408200",
+              "file": "firmware/idle-rpg/2026.12.25.5/a.bin",
+              "size": 383508,
+              "crc32": "63aebaf9"
+            },
+            {
+              "slot": "b",
+              "base": "0x0047C200",
+              "file": "firmware/idle-rpg/2026.12.25.5/b.bin",
+              "size": 383508,
+              "crc32": "af10e64c"
+            }
+          ]
+        },
+        {
           "version": "2026.12.25.4",
           "revision": "8c3479d",
           "date": "2026-12-25",
