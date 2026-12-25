@@ -6,6 +6,28 @@
       "description": "A role-playing game that plays itself on the tag. Check in, make choices, meet other tags.",
       "releases": [
         {
+          "version": "2026.12.25.6",
+          "revision": "ebcb257",
+          "date": "2026-12-25",
+          "notes": "White screens for easier reading on the tag: reports, dialogues, the status page and indoor floors now use white backgrounds. Bystanders turn toward your hero.",
+          "images": [
+            {
+              "slot": "a",
+              "base": "0x00408200",
+              "file": "firmware/idle-rpg/2026.12.25.6/a.bin",
+              "size": 384032,
+              "crc32": "ace88612"
+            },
+            {
+              "slot": "b",
+              "base": "0x0047C200",
+              "file": "firmware/idle-rpg/2026.12.25.6/b.bin",
+              "size": 384032,
+              "crc32": "50e7ed6f"
+            }
+          ]
+        },
+        {
           "version": "2026.12.25.5",
           "revision": "944d492",
           "date": "2026-12-25",
